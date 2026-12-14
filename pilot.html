@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>مشاركة الموقع المباشر</title>
+<style>body{font-family:Arial;background:#0F2A3D;color:#fff;text-align:center;padding:30px 16px;margin:0}
+.card{max-width:400px;margin:auto;background:#183B56;border-radius:14px;padding:24px 18px}
+.status{margin-top:16px;padding:12px;border-radius:8px;background:#0F2A3D;font-size:15px;line-height:1.7}
+.ok{color:#00E676;font-weight:bold}.err{color:#FF5252;font-weight:bold}</style></head>
+<body><div class="card"><h2>🛵 موقعك المباشر شغال</h2>
+<p id="t">جاري التجهيز...</p><div class="status" id="s">اضغط <b>سماح</b>...</div></div>
+<script>
+const SUPA_URL = "https://XXXX.supabase.co";
+const SUPA_KEY = "XXXX-ANON-KEY-بتاعك";
+const p = new URLSearchParams(location.search);
+const shop = p.get("shop") || "";
+const name = (p.get("name") || "مندوب").trim();
+document.getElementById("t").textContent = "المندوب: " + name;
+const box = document.getElementById("s");
+let trail = [];
+async function send(pos){
+  const lat = pos.coords.latitude, lng = pos.coords.longitude;
+  if(!trail.length || trail[trail.length-1][0]!==lat || trail[trail.length-1][1]!==lng){ trail.push([lat,lng]); trail = trail.slice(-60); }
+  try{
+    await fetch(SUPA_URL + "/rest/v1/live_locations", {
+      method: "POST",
+      headers: { "apikey": SUPA_KEY, "Authorization": "Bearer " + SUPA_KEY, "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates" },
+      body: JSON.stringify({ shop_code: shop, pilot_name: name, lat: lat, lng: lng, updated_at: new Date().toLocaleTimeString("ar-EG"), trail: trail })
+    });
+    box.innerHTML = `<div class="ok">● متصل ومباشر الآن</div><div>آخر إرسال: ${new Date().toLocaleTimeString("ar-EG")}</div><div style="font-size:12px">خلي الصفحة مفتوحة</div>`;
+  }catch(e){ box.innerHTML = `<div class="err">تعذر الاتصال...</div>`; }
+}
+function err(e){ box.innerHTML = `<div class="err">لم يتم السماح باللوكيشن - فعّل GPS واسمح بالموقع</div>`; }
+if(!("geolocation" in navigator)){ box.innerHTML = `<div class="err">المتصفح لا يدعم الموقع</div>`; }
+else{ navigator.geolocation.watchPosition(send, err, { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 }); }
+</script></body></html>
