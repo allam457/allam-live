@@ -5,29 +5,73 @@
 <style>body{font-family:Arial;background:#0F2A3D;color:#fff;text-align:center;padding:30px 16px;margin:0}
 .card{max-width:400px;margin:auto;background:#183B56;border-radius:14px;padding:24px 18px}
 .status{margin-top:16px;padding:12px;border-radius:8px;background:#0F2A3D;font-size:15px;line-height:1.7}
-.ok{color:#00E676;font-weight:bold}.err{color:#FF5252;font-weight:bold}</style></head>
+.ok{color:#00E676;font-weight:bold}.err{color:#FF5252;font-weight:bold}
+button{background:#25D366;color:#fff;border:0;padding:10px 18px;border-radius:8px;font-size:16px;font-weight:bold;cursor:pointer;margin-top:12px}</style></head>
 <body><div class="card"><h2>🛵 موقعك المباشر شغال</h2>
-<p id="t">جاري التجهيز...</p><div class="status" id="s">اضغط <b>سماح</b>...</div></div>
+<p id="t">جاري التجهيز...</p><div class="status" id="s">اضغط <b>سماح</b>...</div>
+<button id="testBtn">جرب الاتصال بـ Firebase</button>
+<div id="debug" style="font-size:12px;opacity:.8;margin-top:10px;word-break:break-all"></div></div>
 <script>
 const FIREBASE_URL = "https://allam-live-default-rtdb.firebaseio.com";
 const p = new URLSearchParams(location.search);
-const shop = p.get("shop") || "";
+const shop = (p.get("shop") || "TEST").trim();
 const name = (p.get("name") || "مندوب").trim();
-document.getElementById("t").textContent = "المندوب: " + name;
+document.getElementById("t").textContent = "المندوب: " + name + " | المحل: " + shop;
 const box = document.getElementById("s");
+const debug = document.getElementById("debug");
+
+// المفتاح لازم يبقى آمن لـ Firebase - بنشيل اي حاجة غريبة
+function safeKey(s){
+  return String(s).replace(/[\.\$\#\[\]\/]/g, "_").trim() || "مندوب";
+}
+const shopKey = safeKey(shop);
+const nameKey = safeKey(name);
+
+async function sendToFirebase(lat, lng){
+  const url = FIREBASE_URL + "/live/" + encodeURIComponent(shopKey) + "/" + encodeURIComponent(nameKey) + ".json";
+  debug.textContent = "بيبعت لـ: " + url;
+  const res = await fetch(url, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: name, lat: lat, lng: lng, updated_at: new Date().toLocaleTimeString("ar-EG"), trail: [[lat, lng]] })
+  });
+  if(!res.ok){
+    const txt = await res.text();
+    throw new Error("Firebase رد: " + res.status + " - " + txt);
+  }
+  return true;
+}
+
 let trail = [];
 async function send(pos){
   const lat = pos.coords.latitude, lng = pos.coords.longitude;
-  if(!trail.length || trail[trail.length-1][0]!==lat || trail[trail.length-1][1]!==lng){ trail.push([lat,lng]); trail = trail.slice(-60); }
   try{
-    await fetch(FIREBASE_URL + "/live/" + encodeURIComponent(shop) + "/" + encodeURIComponent(name) + ".json", {
-      method: "PUT",
-      body: JSON.stringify({ name: name, lat: lat, lng: lng, updated_at: new Date().toLocaleTimeString("ar-EG"), trail: trail })
-    });
-    box.innerHTML = `<div class="ok">● متصل ومباشر الآن</div><div>آخر إرسال: ${new Date().toLocaleTimeString("ar-EG")}</div><div style="font-size:12px">خلي الصفحة مفتوحة</div>`;
-  }catch(e){ box.innerHTML = `<div class="err">تعذر الاتصال...</div>`; }
+    await sendToFirebase(lat, lng);
+    box.innerHTML = `<div class="ok">● متصل ومباشر الآن</div><div>آخر إرسال: ${new Date().toLocaleTimeString("ar-EG")}</div><div>lat: ${lat} - lng: ${lng}</div><div style="font-size:12px">خلي الصفحة مفتوحة</div>`;
+  }catch(e){
+    box.innerHTML = `<div class="err">تعذر الاتصال: ${e.message}</div>`;
+    debug.textContent = "الخطأ: " + e.message;
+  }
 }
-function err(e){ box.innerHTML = `<div class="err">لم يتم السماح باللوكيشن - فعّل GPS واسمح بالموقع</div>`; }
-if(!("geolocation" in navigator)){ box.innerHTML = `<div class="err">المتصفح لا يدعم الموقع</div>`; }
-else{ navigator.geolocation.watchPosition(send, err, { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 }); }
+function err(e){
+  box.innerHTML = `<div class="err">مشكلة في الموقع: ${e.message} - دوس على زرار جرب الاتصال تحت عشان نعرف المشكلة في Firebase ولا في الموقع</div>`;
+}
+
+// زرار الاختبار - بيبعت مكان وهمي في الاسماعيلية عشان نعرف Firebase شغالة ولا لأ
+document.getElementById("testBtn").onclick = async () => {
+  box.innerHTML = "بيجرب...";
+  try{
+    await sendToFirebase(30.5965, 32.2715);
+    box.innerHTML = `<div class="ok">● Firebase شغالة 100% - المشكلة كانت في الموقع مش في Firebase</div>`;
+  }catch(e){
+    box.innerHTML = `<div class="err">Firebase مش شغالة: ${e.message}</div>`;
+    debug.textContent = "الخطأ: " + e.message;
+  }
+};
+
+if(!("geolocation" in navigator)){
+  box.innerHTML = `<div class="err">المتصفح لا يدعم الموقع - دوس جرب الاتصال تحت</div>`;
+} else {
+  navigator.geolocation.watchPosition(send, err, { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 });
+}
 </script></body></html>
