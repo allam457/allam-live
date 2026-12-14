@@ -9,8 +9,7 @@
 <body><div class="card"><h2>🛵 موقعك المباشر شغال</h2>
 <p id="t">جاري التجهيز...</p><div class="status" id="s">اضغط <b>سماح</b>...</div></div>
 <script>
-const SUPA_URL = "https://XXXX.supabase.co";
-const SUPA_KEY = "XXXX-ANON-KEY-بتاعك";
+const FIREBASE_URL = "https://allam-live-default-rtdb.firebaseio.com";
 const p = new URLSearchParams(location.search);
 const shop = p.get("shop") || "";
 const name = (p.get("name") || "مندوب").trim();
@@ -21,10 +20,9 @@ async function send(pos){
   const lat = pos.coords.latitude, lng = pos.coords.longitude;
   if(!trail.length || trail[trail.length-1][0]!==lat || trail[trail.length-1][1]!==lng){ trail.push([lat,lng]); trail = trail.slice(-60); }
   try{
-    await fetch(SUPA_URL + "/rest/v1/live_locations", {
-      method: "POST",
-      headers: { "apikey": SUPA_KEY, "Authorization": "Bearer " + SUPA_KEY, "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates" },
-      body: JSON.stringify({ shop_code: shop, pilot_name: name, lat: lat, lng: lng, updated_at: new Date().toLocaleTimeString("ar-EG"), trail: trail })
+    await fetch(FIREBASE_URL + "/live/" + encodeURIComponent(shop) + "/" + encodeURIComponent(name) + ".json", {
+      method: "PUT",
+      body: JSON.stringify({ name: name, lat: lat, lng: lng, updated_at: new Date().toLocaleTimeString("ar-EG"), trail: trail })
     });
     box.innerHTML = `<div class="ok">● متصل ومباشر الآن</div><div>آخر إرسال: ${new Date().toLocaleTimeString("ar-EG")}</div><div style="font-size:12px">خلي الصفحة مفتوحة</div>`;
   }catch(e){ box.innerHTML = `<div class="err">تعذر الاتصال...</div>`; }
